@@ -1,0 +1,77 @@
+name: Vercel CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: last-local (1)
+      - run: bun run lint
+        working-directory: last-local (1)
+      - run: bun run build
+        working-directory: last-local (1)
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pull Vercel preview settings
+        if: github.event_name == 'pull_request'
+        run: npx --yes vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Pull Vercel production settings
+        if: github.event_name == 'push'
+        run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Build Vercel preview
+        if: github.event_name == 'pull_request'
+        run: npx --yes vercel@latest build --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Build Vercel production
+        if: github.event_name == 'push'
+        run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy Vercel preview
+        if: github.event_name == 'pull_request'
+        run: npx --yes vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy Vercel production
+        if: github.event_name == 'push'
+        run: npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        working-directory: last-local (1)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -34,3 +34,15 @@ The built-in server runs live multiplayer out of the box with file-backed persis
 1. Create a Supabase project.
 2. Apply `supabase/migrations/001_initial_schema.sql` in the SQL Editor.
 3. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in your server environment (never expose the service role key to client bundles).
+
+## Vercel Frontend CI
+
+The Vercel project serves the Vite frontend; run the Express/WebSocket server on a separate long-running host. Import the repository into Vercel with the project root directory set to `last-local (1)`. The included `vercel.json` configures the Bun build and `dist` output.
+
+Add these GitHub Actions repository secrets for preview and production deployments:
+
+- `VERCEL_TOKEN`
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
+
+The workflow type-checks and builds on pull requests and pushes to `main`, deploys previews for pull requests from this repository, and deploys production from `main`. In the Vercel project settings, configure `VITE_API_URL` to the backend's HTTPS origin and `VITE_WS_URL` to its secure WebSocket endpoint (for example, `wss://api.example.com/ws`). Configure the backend's `ALLOWED_ORIGINS` to include the Vercel production and preview origins that should be allowed.
